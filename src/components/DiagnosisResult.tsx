@@ -1,6 +1,6 @@
 import { useGameStore } from '@/store/useGameStore'
 import { getMedicine } from '@/data/gameData'
-import { CheckCircle, XCircle, ArrowRight, Pill, AlertCircle, Coins } from 'lucide-react'
+import { CheckCircle, XCircle, ArrowRight, Pill, AlertCircle, Coins, Ban, TrendingUp, TrendingDown, Wallet } from 'lucide-react'
 
 export default function DiagnosisResult() {
   const diagnosisResult = useGameStore(s => s.diagnosisResult)
@@ -27,29 +27,70 @@ export default function DiagnosisResult() {
         <div className="text-center">
           {diagnosisResult.success ? (
             <>
-              <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-green-900/30 border border-green-600/30 flex items-center justify-center">
-                <CheckCircle className="w-8 h-8 text-green-400" />
+              <div className={`w-16 h-16 mx-auto mb-3 rounded-full border flex items-center justify-center ${
+                diagnosisResult.violatedForbiddenTherapy
+                  ? 'bg-orange-900/30 border-orange-600/30'
+                  : 'bg-green-900/30 border-green-600/30'
+              }`}>
+                {diagnosisResult.violatedForbiddenTherapy ? (
+                  <Ban className="w-8 h-8 text-orange-400" />
+                ) : (
+                  <CheckCircle className="w-8 h-8 text-green-400" />
+                )}
               </div>
-              <h2 className="font-display text-xl text-green-400 tracking-wider mb-1">
-                治疗成功！
+              <h2 className={`font-display text-xl tracking-wider mb-1 ${
+                diagnosisResult.violatedForbiddenTherapy ? 'text-orange-400' : 'text-green-400'
+              }`}>
+                {diagnosisResult.violatedForbiddenTherapy ? '治愈但违规' : '治疗成功！'}
               </h2>
               <p className="text-sm text-gray-300 mb-3">{diagnosisResult.message}</p>
-              <div className="bg-green-900/20 rounded-lg p-3 border border-green-800/20 space-y-2">
-                <div className="flex items-center justify-center gap-2">
-                  <span className="text-2xl">⬡</span>
-                  <span className={`font-display text-2xl ${diagnosisResult.coinsEarned >= 0 ? 'text-green-300' : 'text-red-300'}`}>
-                    {diagnosisResult.coinsEarned >= 0 ? '+' : ''}{diagnosisResult.coinsEarned}
-                  </span>
-                </div>
-                {diagnosisResult.medicineCost > 0 && (
-                  <div className="flex items-center justify-center gap-1 text-[10px] text-gray-500">
-                    <span>收入 {diagnosisResult.coinsEarned + diagnosisResult.medicineCost} ⬡</span>
-                    <span>−</span>
-                    <span className="text-red-400">药品费 {diagnosisResult.medicineCost} ⬡</span>
+
+              <div className={`rounded-lg p-3 border space-y-2.5 ${
+                diagnosisResult.violatedForbiddenTherapy
+                  ? 'bg-orange-900/20 border-orange-800/20'
+                  : 'bg-green-900/20 border-green-800/20'
+              }`}>
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-gray-400">
+                      <TrendingUp className="w-3 h-3 text-green-400" />
+                      <span>诊疗奖金</span>
+                    </div>
+                    <span className="text-green-300 font-medium">+{diagnosisResult.bonusAmount} ⬡</span>
                   </div>
-                )}
+                  {diagnosisResult.medicineCost > 0 && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-gray-400">
+                        <Pill className="w-3 h-3 text-purple-400" />
+                        <span>药品成本</span>
+                      </div>
+                      <span className="text-purple-300">−{diagnosisResult.medicineCost} ⬡</span>
+                    </div>
+                  )}
+                  {diagnosisResult.compensationAmount > 0 && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-gray-400">
+                        <Ban className="w-3 h-3 text-red-400" />
+                        <span className="text-red-300">违规赔付</span>
+                      </div>
+                      <span className="text-red-300 font-semibold">−{diagnosisResult.compensationAmount} ⬡</span>
+                    </div>
+                  )}
+                </div>
+                <div className="border-t border-gray-700/40 pt-2 mt-2">
+                  <div className="flex items-center justify-center gap-2">
+                    <Wallet className="w-4 h-4 text-cyan-400" />
+                    <span className="text-[11px] text-gray-400">实际收益</span>
+                    <span className={`font-display text-xl ${
+                      diagnosisResult.finalNetCoins >= 0 ? 'text-green-300' : 'text-red-300'
+                    }`}>
+                      {diagnosisResult.finalNetCoins >= 0 ? '+' : ''}{diagnosisResult.finalNetCoins}
+                    </span>
+                    <span className="text-lg">⬡</span>
+                  </div>
+                </div>
                 {usedMed && (
-                  <div className="flex items-center justify-center gap-1.5 text-[10px] text-purple-400">
+                  <div className="flex items-center justify-center gap-1.5 text-[10px] text-purple-400 pt-1 border-t border-gray-700/30">
                     <Pill className="w-2.5 h-2.5" />
                     <span>使用：{usedMed.name}</span>
                   </div>
@@ -80,7 +121,7 @@ export default function DiagnosisResult() {
                 治疗失败
               </h2>
               <p className="text-sm text-gray-300 mb-3">{diagnosisResult.message}</p>
-              <div className="bg-gray-800/60 rounded-lg p-3 border border-gray-700/30 space-y-2">
+              <div className="bg-gray-800/60 rounded-lg p-3 border border-gray-700/30 space-y-2.5">
                 {diagnosisResult.errorType === 'action' && (
                   <div className="flex items-center justify-center gap-2 text-xs">
                     <span className="text-red-400">{actionLabels[diagnosisResult.actionTaken]}</span>
@@ -97,12 +138,55 @@ export default function DiagnosisResult() {
                       <Pill className="w-3 h-3 text-green-400" />
                       <span className="text-green-400">{correctMed.name}</span>
                     </div>
-                    <p className="text-[10px] text-gray-500">药品用错了</p>
+                    <p className="text-[10px] text-gray-500 text-center">药品用错了</p>
                   </div>
                 )}
-                <div className="flex items-center justify-center gap-1 text-[10px] text-red-400 pt-1 border-t border-gray-700/50">
-                  <AlertCircle className="w-2.5 h-2.5" />
-                  <span>罚款 {Math.abs(diagnosisResult.coinsEarned)} ⬡</span>
+                <div className="space-y-1.5 text-xs border-t border-gray-700/50 pt-2">
+                  {diagnosisResult.bonusAmount > 0 && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-gray-400">
+                        <TrendingUp className="w-3 h-3 text-green-400" />
+                        <span>诊疗奖金</span>
+                      </div>
+                      <span className="text-green-300">+{diagnosisResult.bonusAmount} ⬡</span>
+                    </div>
+                  )}
+                  {diagnosisResult.medicineCost > 0 && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-gray-400">
+                        <Pill className="w-3 h-3 text-purple-400" />
+                        <span>药品成本</span>
+                      </div>
+                      <span className="text-purple-300">−{diagnosisResult.medicineCost} ⬡</span>
+                    </div>
+                  )}
+                  {diagnosisResult.compensationAmount > 0 && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-gray-400">
+                        <Ban className="w-3 h-3 text-red-400" />
+                        <span className="text-red-300">违规赔付</span>
+                      </div>
+                      <span className="text-red-300 font-semibold">−{diagnosisResult.compensationAmount} ⬡</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-gray-400">
+                      <AlertCircle className="w-3 h-3 text-orange-400" />
+                      <span>事故罚款</span>
+                    </div>
+                    <span className="text-orange-300">
+                      −{Math.abs(diagnosisResult.finalNetCoins) + diagnosisResult.bonusAmount - diagnosisResult.medicineCost - diagnosisResult.compensationAmount} ⬡
+                    </span>
+                  </div>
+                </div>
+                <div className="border-t border-gray-700/50 pt-2">
+                  <div className="flex items-center justify-center gap-2">
+                    <TrendingDown className="w-4 h-4 text-red-400" />
+                    <span className={`font-display text-xl text-red-300`}>
+                      {diagnosisResult.finalNetCoins}
+                    </span>
+                    <span className="text-lg text-red-300">⬡</span>
+                  </div>
                 </div>
               </div>
             </>

@@ -47,6 +47,11 @@ export interface PetCase {
   urgency: 'low' | 'medium' | 'high'
   status: 'waiting' | 'diagnosing' | 'treating' | 'cured' | 'accident'
   examined: boolean
+  ownerName: string
+  budget: number
+  forbiddenTherapies: ActionType[]
+  satisfaction: number
+  complaintRisk: 'low' | 'medium' | 'high'
 }
 
 export interface Player {
@@ -75,6 +80,10 @@ export interface DiagnosisResult {
   damagedEquipment: string | null
   message: string
   errorType: 'action' | 'medicine' | 'funds' | null
+  bonusAmount: number
+  compensationAmount: number
+  violatedForbiddenTherapy: boolean
+  finalNetCoins: number
 }
 
 export const breeds: Breed[] = [
@@ -136,6 +145,15 @@ const petNames: string[] = [
   '波波', '闪闪', '星星', '球球', '泡泡', '萌萌',
 ]
 
+const ownerNames: string[] = [
+  '星野博士', '银河探险家', '太空商人', '外星猎人', '宇宙农夫',
+  '星际旅者', '星云收藏家', '虫洞邮差', '彗星骑士', '黑洞守望者',
+  '月光使者', '太阳祭司', '流星守护者', '极光画师', '维度旅人',
+  '量子学者', '虫洞摆渡人', '暗物质商人', '脉冲星领航员', '红巨星后裔',
+]
+
+const allTherapies: ActionType[] = ['examine', 'medicate', 'inject', 'feed', 'isolate']
+
 export function getSymptomsForDisease(diseaseId: string): string[] {
   return diseaseSymptomMap[diseaseId] || []
 }
@@ -172,6 +190,18 @@ export function generatePetCase(): PetCase {
     .slice(0, Math.floor(Math.random() * 2))
     .map(s => s.id)
 
+  const ownerName = ownerNames[Math.floor(Math.random() * ownerNames.length)]
+  const baseBudget = urgency === 'high' ? 120 : urgency === 'medium' ? 80 : 50
+  const budget = baseBudget + Math.floor(Math.random() * 60)
+  const riskLevels: PetCase['complaintRisk'][] = ['low', 'medium', 'high']
+  const complaintRisk = riskLevels[Math.floor(Math.random() * riskLevels.length)]
+
+  const shuffledTherapies = [...allTherapies].sort(() => Math.random() - 0.5)
+  const forbiddenCount = Math.floor(Math.random() * 3)
+  const forbiddenTherapies = shuffledTherapies.slice(0, forbiddenCount)
+
+  const satisfaction = 70 + Math.floor(Math.random() * 30)
+
   return {
     id: `case_${Date.now()}_${caseCounter}`,
     petName: name,
@@ -181,6 +211,11 @@ export function generatePetCase(): PetCase {
     urgency,
     status: 'waiting',
     examined: false,
+    ownerName,
+    budget,
+    forbiddenTherapies,
+    satisfaction,
+    complaintRisk,
   }
 }
 
@@ -200,6 +235,11 @@ export function generateTestCases(): PetCase[] {
       urgency: 'medium',
       status: 'waiting',
       examined: false,
+      ownerName: '星野博士',
+      budget: 100,
+      forbiddenTherapies: ['inject'],
+      satisfaction: 85,
+      complaintRisk: 'low',
     },
     {
       id: `test_float_${Date.now()}_${caseCounter - 2}`,
@@ -210,6 +250,11 @@ export function generateTestCases(): PetCase[] {
       urgency: 'medium',
       status: 'waiting',
       examined: false,
+      ownerName: '银河探险家',
+      budget: 90,
+      forbiddenTherapies: ['isolate', 'feed'],
+      satisfaction: 78,
+      complaintRisk: 'medium',
     },
     {
       id: `test_shadow_${Date.now()}_${caseCounter - 1}`,
@@ -220,6 +265,11 @@ export function generateTestCases(): PetCase[] {
       urgency: 'medium',
       status: 'waiting',
       examined: false,
+      ownerName: '太空商人',
+      budget: 130,
+      forbiddenTherapies: [],
+      satisfaction: 92,
+      complaintRisk: 'high',
     },
     {
       id: `test_chomp_${Date.now()}_${caseCounter}`,
@@ -230,6 +280,11 @@ export function generateTestCases(): PetCase[] {
       urgency: 'medium',
       status: 'waiting',
       examined: false,
+      ownerName: '外星猎人',
+      budget: 110,
+      forbiddenTherapies: ['medicate'],
+      satisfaction: 70,
+      complaintRisk: 'high',
     },
   ]
 }

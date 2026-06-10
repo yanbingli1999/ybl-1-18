@@ -72,6 +72,16 @@ function getPenaltyForAccident(urgency: PetCase['urgency']): number {
   }
 }
 
+function getCompensationForRisk(risk: PetCase['complaintRisk'], urgency: PetCase['urgency']): number {
+  const base = risk === 'high' ? 80 : risk === 'medium' ? 50 : 25
+  const urgencyMultiplier = urgency === 'high' ? 1.5 : urgency === 'medium' ? 1.2 : 1
+  return Math.floor(base * urgencyMultiplier)
+}
+
+function isOverBudget(medicineCost: number, budget: number): boolean {
+  return medicineCost > budget
+}
+
 function getActionLabel(action: ActionType): string {
   switch (action) {
     case 'examine': return '检查'
@@ -173,6 +183,10 @@ export const useGameStore = create<GameState>((set, get) => ({
         damagedEquipment: null,
         message: `星币不足！${medicine.name} 需要 ${medicine.cost} ⬡，你只有 ${state.player.coins} ⬡`,
         errorType: 'funds',
+        bonusAmount: 0,
+        compensationAmount: 0,
+        violatedForbiddenTherapy: false,
+        finalNetCoins: 0,
       }
 
       set({
@@ -209,6 +223,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     const medicineCorrect = !needsMedicine || (medicineId !== undefined && medicineId === disease.medicineId)
     const medicineCost = medicine?.cost || 0
 
+    const violatedForbidden = activeCase.forbiddenTherapies.includes(action)
+    const overBudget = isOverBudget(medicineCost, activeCase.budget)
+
     let errorType: 'action' | 'medicine' | null = null
     if (!actionCorrect) errorType = 'action'
     else if (actionCorrect && !medicineCorrect) errorType = 'medicine'
@@ -216,9 +233,18 @@ export const useGameStore = create<GameState>((set, get) => ({
     const isCorrect = actionCorrect && medicineCorrect
 
     if (isCorrect) {
-      const coinsEarned = getCoinsForUrgency(activeCase.urgency)
+      const bonusAmount = getCoinsForUrgency(activeCase.urgency)
       const expGain = activeCase.urgency === 'high' ? 30 : activeCase.urgency === 'medium' ? 20 : 10
-      const netCoins = coinsEarned - medicineCost
+
+      let compensationAmount = 0
+      if (violatedForbidden) {
+        compensationAmount = getCompensationForRisk(activeCase.complaintRisk, activeCase.urgency)
+      }
+      if (overBudget && medicineCost > 0) {
+        compensationAmount += Math.floor(medicineCost * 0.5)
+      }
+
+      const finalNetCoins = bonusAmount - medicineCost - compensationAmount
       const newExp = state.player.exp + expGain
       const levelUp = newExp >= expPerLevel
       const newLevel = levelUp ? state.player.level + 1 : state.player.level
@@ -230,7 +256,13 @@ export const useGameStore = create<GameState>((set, get) => ({
 
       const itemType = action === 'feed' ? '食物' : action === 'inject' ? '注射剂' : '药品'
       let message = `诊断正确！${activeCase.petName} 的「${disease.name}」已治愈！`
-      if (medicineCost > 0) {
+      if (violatedForbidden) {
+        message = `⚠ 违反宠主委托！虽治愈「${disease.name}」但使用了禁用疗法「${getActionLabel(action)}」！`
+      }
+      if (overBudget && medicineCost > 0) {
+        message += `（超出宠主预算 ${medicineCost - activeCase.budget} ⬡）`
+      }
+      if (medicineCost > 0 && !violatedForbidden) {
         message += `（扣除${itemType}费 ${medicineCost} ⬡）`
       }
 
@@ -241,23 +273,27 @@ export const useGameStore = create<GameState>((set, get) => ({
         correctAction: disease.correctAction,
         medicineUsed: medicineId || null,
         correctMedicine: disease.medicineId,
-        coinsEarned: netCoins,
+        coinsEarned: finalNetCoins,
         medicineCost,
         accidentType: null,
         damagedEquipment: null,
         message,
         errorType: null,
+        bonusAmount,
+        compensationAmount,
+        violatedForbiddenTherapy: violatedForbidden,
+        finalNetCoins,
       }
 
       set({
         cases: updatedCases,
         player: {
           ...state.player,
-          coins: state.player.coins + netCoins,
+          coins: Math.max(0, state.player.coins + finalNetCoins),
           level: newLevel,
           exp: newExpAfterLevel,
           cured: state.player.cured + 1,
-          totalIncome: state.player.totalIncome + coinsEarned,
+          totalIncome: state.player.totalIncome + bonusAmount,
         },
         gamePhase: 'result',
         diagnosisResult: result,
@@ -267,7 +303,15 @@ export const useGameStore = create<GameState>((set, get) => ({
       })
     } else {
       const penalty = getPenaltyForAccident(activeCase.urgency)
-      const totalDeduction = penalty + medicineCost
+      let compensationAmount = 0
+      if (violatedForbidden) {
+        compensationAmount = getCompensationForRisk(activeCase.complaintRisk, activeCase.urgency)
+      }
+      if (overBudget && medicineCost > 0) {
+        compensationAmount += Math.floor(medicineCost * 0.5)
+      }
+
+      const totalDeduction = penalty + medicineCost + compensationAmount
       const damagedEquipId = disease.accidentType === 'bite'
         ? requiredEquip?.id || null
         : null
@@ -286,6 +330,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       const itemType = action === 'feed' ? '食物' : action === 'inject' ? '注射剂' : '药品'
       if (errorType === 'action') {
         message = `误诊！${activeCase.petName} 患的是「${disease.name}」，应该${getActionLabel(disease.correctAction)}而不是${getActionLabel(action)}！`
+        if (violatedForbidden) {
+          message = `⚠ 违反禁用疗法+误诊！使用了禁用「${getActionLabel(action)}」且治疗错误！`
+        }
         if (medicineCost > 0) {
           message += `（扣除${itemType}费 ${medicineCost} ⬡）`
         }
@@ -293,6 +340,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         const correctMed = disease.medicineId ? getMedicine(disease.medicineId) : null
         const usedMed = medicineId ? getMedicine(medicineId) : null
         message = `用错${itemType}了！${activeCase.petName} 患的是「${disease.name}」，应该用「${correctMed?.name || '正确物品'}」而不是「${usedMed?.name || '未知物品'}」！（扣除${itemType}费 ${medicineCost} ⬡）`
+        if (violatedForbidden) {
+          message = `⚠ 违反禁用疗法+用错药！禁用「${getActionLabel(action)}」且用错${itemType}！（扣除${itemType}费 ${medicineCost} ⬡）`
+        }
       }
 
       const result: DiagnosisResult = {
@@ -308,6 +358,10 @@ export const useGameStore = create<GameState>((set, get) => ({
         damagedEquipment: damagedEquipId,
         message,
         errorType,
+        bonusAmount: 0,
+        compensationAmount,
+        violatedForbiddenTherapy: violatedForbidden,
+        finalNetCoins: -totalDeduction,
       }
 
       set({

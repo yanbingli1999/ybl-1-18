@@ -1,5 +1,6 @@
 import { useGameStore } from '@/store/useGameStore'
 import { getMedicine, type AccidentType } from '@/data/gameData'
+import { Ban, TrendingDown } from 'lucide-react'
 
 export default function AccidentOverlay() {
   const accidentType = useGameStore(s => s.accidentType)
@@ -8,6 +9,11 @@ export default function AccidentOverlay() {
   const gamePhase = useGameStore(s => s.gamePhase)
 
   if (gamePhase !== 'accident' || !accidentType) return null
+
+  const penalty = Math.abs(diagnosisResult?.finalNetCoins || 0)
+    + (diagnosisResult?.bonusAmount || 0)
+    - (diagnosisResult?.medicineCost || 0)
+    - (diagnosisResult?.compensationAmount || 0)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={() => dismissAccident()}>
@@ -31,9 +37,40 @@ export default function AccidentOverlay() {
               💊 正确药品：{(() => { const m = getMedicine(diagnosisResult.correctMedicine!); return m?.name; })()}
             </p>
           )}
-          <p className="text-xs text-red-400 mt-2">
-            星币 {diagnosisResult?.coinsEarned} ⬡
-          </p>
+
+          {diagnosisResult && (
+            <div className="mt-3 bg-gray-900/70 border border-red-900/40 rounded-lg p-2.5 space-y-1 text-xs max-w-xs mx-auto">
+              {diagnosisResult.compensationAmount > 0 && (
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1 text-gray-400">
+                    <Ban className="w-3 h-3 text-red-400" />
+                    <span>违规赔付</span>
+                  </div>
+                  <span className="text-red-300 font-semibold">−{diagnosisResult.compensationAmount} ⬡</span>
+                </div>
+              )}
+              {diagnosisResult.medicineCost > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-400">药品损耗</span>
+                  <span className="text-purple-300">−{diagnosisResult.medicineCost} ⬡</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400">事故罚款</span>
+                <span className="text-orange-300">−{penalty} ⬡</span>
+              </div>
+              <div className="border-t border-red-900/30 pt-1 mt-1">
+                <div className="flex items-center justify-center gap-1.5">
+                  <TrendingDown className="w-3.5 h-3.5 text-red-400" />
+                  <span className="text-gray-400">合计损失</span>
+                  <span className="font-display text-lg text-red-300">
+                    {diagnosisResult?.coinsEarned} ⬡
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           <p className="text-[10px] text-gray-600 mt-4 animate-pulse">点击任意处继续</p>
         </div>
       </div>

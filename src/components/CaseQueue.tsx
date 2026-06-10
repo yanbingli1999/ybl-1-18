@@ -1,6 +1,21 @@
 import { useGameStore } from '@/store/useGameStore'
 import { getBreed, getSymptomsForDisease, getDisease, getSymptom } from '@/data/gameData'
-import { AlertTriangle, Clock, ChevronRight } from 'lucide-react'
+import type { ActionType } from '@/data/gameData'
+import { AlertTriangle, Clock, ChevronRight, User, Coins, Ban } from 'lucide-react'
+
+const actionLabels: Record<ActionType, string> = {
+  examine: '检查',
+  medicate: '用药',
+  inject: '打针',
+  feed: '喂食',
+  isolate: '隔离',
+}
+
+const riskColors: Record<string, string> = {
+  low: 'text-green-400',
+  medium: 'text-yellow-400',
+  high: 'text-red-400',
+}
 
 export default function CaseQueue() {
   const cases = useGameStore(s => s.cases)
@@ -26,6 +41,7 @@ export default function CaseQueue() {
           const symptomPreview = getSymptomsForDisease(c.diseaseId)
             .slice(0, 1)
             .map(sid => getSymptom(sid))[0]
+          const hasForbidden = c.forbiddenTherapies.length > 0
 
           return (
             <button
@@ -56,6 +72,9 @@ export default function CaseQueue() {
                     {c.urgency === 'high' && (
                       <AlertTriangle className="w-3 h-3 text-red-400 animate-pulse" />
                     )}
+                    {hasForbidden && (
+                      <Ban className="w-3 h-3 text-orange-400" />
+                    )}
                   </div>
                   <div className="text-xs text-gray-500 mt-0.5 truncate">
                     {c.examined ? disease?.description : (symptomPreview?.description || '未检查')}
@@ -63,22 +82,41 @@ export default function CaseQueue() {
                 </div>
                 <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-cyan-400 transition-colors" />
               </div>
-              <div className="flex items-center gap-2 mt-1.5 pl-2">
-                {c.urgency === 'high' && (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] text-red-400 bg-red-900/30 px-1.5 py-0.5 rounded">
-                    <AlertTriangle className="w-2.5 h-2.5" />紧急
+              <div className="mt-2 pl-2 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {c.urgency === 'high' && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] text-red-400 bg-red-900/30 px-1.5 py-0.5 rounded">
+                      <AlertTriangle className="w-2.5 h-2.5" />紧急
+                    </span>
+                  )}
+                  {c.urgency === 'medium' && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] text-yellow-400 bg-yellow-900/30 px-1.5 py-0.5 rounded">
+                      <Clock className="w-2.5 h-2.5" />一般
+                    </span>
+                  )}
+                  {c.examined && (
+                    <span className="text-[10px] text-cyan-400 bg-cyan-900/30 px-1.5 py-0.5 rounded">
+                      已检查
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-0.5 text-[10px] text-indigo-300 bg-indigo-900/20 px-1.5 py-0.5 rounded">
+                    <User className="w-2.5 h-2.5" />{c.ownerName}
                   </span>
-                )}
-                {c.urgency === 'medium' && (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] text-yellow-400 bg-yellow-900/30 px-1.5 py-0.5 rounded">
-                    <Clock className="w-2.5 h-2.5" />一般
+                  <span className="inline-flex items-center gap-0.5 text-[10px] text-yellow-300 bg-yellow-900/20 px-1.5 py-0.5 rounded">
+                    <Coins className="w-2.5 h-2.5" />{c.budget}⬡
                   </span>
+                </div>
+                {hasForbidden && (
+                  <div className="flex items-center gap-1 text-[9px] text-orange-300">
+                    <Ban className="w-2.5 h-2.5" />
+                    <span>禁用:</span>
+                    <span>{c.forbiddenTherapies.map(t => actionLabels[t]).join('·')}</span>
+                  </div>
                 )}
-                {c.examined && (
-                  <span className="text-[10px] text-cyan-400 bg-cyan-900/30 px-1.5 py-0.5 rounded">
-                    已检查
-                  </span>
-                )}
+                <div className="flex items-center gap-3 text-[9px] text-gray-500">
+                  <span>满意度 {c.satisfaction}%</span>
+                  <span className={riskColors[c.complaintRisk]}>投诉风险·{c.complaintRisk === 'low' ? '低' : c.complaintRisk === 'medium' ? '中' : '高'}</span>
+                </div>
               </div>
             </button>
           )
